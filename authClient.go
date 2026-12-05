@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"sync"
 	"time"
 
@@ -113,7 +114,16 @@ func (c *authClient) obtainToken(ctx context.Context) error {
 }
 
 func (c *authClient) refreshToken(ctx context.Context) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, fmt.Sprintf("%s/openapi/authorize/token?client_id=%s&client_secret=%s&refresh_token=%s&grant_type=refresh_token", c.clientID, c.clientSecret, c.token.RefreshToken, c.url), nil)
+	// The query is built with url.Values (not Sprintf) so the client secret
+	// and refresh token are escaped, and so the parameters can't be mixed up
+	// positionally.
+	query := url.Values{}
+	query.Set("client_id", c.clientID)
+	query.Set("client_secret", c.clientSecret)
+	query.Set("refresh_token", c.token.RefreshToken)
+	query.Set("grant_type", "refresh_token")
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, fmt.Sprintf("%s/openapi/authorize/token?%s", c.url, query.Encode()), nil)
 	if err != nil {
 		c.logger.Error("uanble to create http post request to refresh token", zap.Error(err))
 		return err
