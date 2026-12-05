@@ -99,7 +99,7 @@ func (c *authClient) obtainToken(ctx context.Context) error {
 
 	if tokenResp.ErrorCode != 0 {
 		c.logger.Error("unable to obtain token due to omada api error code", zap.Int("error_code", tokenResp.ErrorCode), zap.String("message", tokenResp.Message))
-		return err
+		return fmt.Errorf("omada api error %d obtaining token: %s", tokenResp.ErrorCode, tokenResp.Message)
 	}
 
 	c.tokenLock.Lock()
@@ -151,7 +151,7 @@ func (c *authClient) refreshToken(ctx context.Context) error {
 
 	if tokenResp.ErrorCode != 0 {
 		c.logger.Error("unable to refresh token due to omada api error code", zap.Int("error_code", tokenResp.ErrorCode), zap.String("message", tokenResp.Message))
-		return err
+		return fmt.Errorf("omada api error %d refreshing token: %s", tokenResp.ErrorCode, tokenResp.Message)
 	}
 
 	c.tokenLock.Lock()

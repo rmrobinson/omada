@@ -123,3 +123,33 @@ func TestRefreshTokenExpiredFallsBackToObtain(t *testing.T) {
 		t.Errorf("Authorization = %q", got)
 	}
 }
+
+// An Omada error response (other than the handled expired-refresh-token code)
+// must surface as an error, not be treated as a successful refresh/obtain.
+func TestTokenAPIErrorsAreReturned(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := json.Marshal(authorizeTokenResponse{ErrorCode: -44112, Message: "bad credentials"})
+		w.Write(b)
+	}))
+	defer srv.Close()
+
+	t.Run("obtain", func(t *testing.T) {
+		c := newTestAuthClient(t, srv.URL)
+		req, _ := http.NewRequest(http.MethodGet, srv.URL+"/anything", nil)
+		if err := c.addBearerTokenToAPIRequest(context.Background(), req); err == nil {
+			t.Fatal("expected an error obtaining a token, got nil")
+		}
+		if got := req.Header.Get("Authorization"); got != "" {
+			t.Errorf("Authorization = %q, want none", got)
+		}
+	})
+	t.Run("refresh", func(t *testing.T) {
+		c := newTestAuthClient(t, srv.URL)
+		c.token = &authToken{AccessToken: "old", RefreshToken: "r"}
+		c.accessTokenExpiresAt = time.Now().Add(-time.Minute)
+		req, _ := http.NewRequest(http.MethodGet, srv.URL+"/anything", nil)
+		if err := c.addBearerTokenToAPIRequest(context.Background(), req); err == nil {
+			t.Fatal("expected an error refreshing a token, got nil")
+		}
+	})
+}
