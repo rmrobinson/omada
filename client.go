@@ -84,8 +84,5 @@ func (c *Client) GetSites(ctx context.Context) ([]Site, error) {
 }
 
 func IsTokenExpired(errCode int32) bool {
-	if errCode == -44112 {
-		return true
-	}
-	return false
+	return errCode == -44112
 }
